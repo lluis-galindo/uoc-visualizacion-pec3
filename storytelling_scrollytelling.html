@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Bookings: Cuando reservar pronto no significa reservar mejor</title>
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Transiciones y estilos base */
+        .step {
+            min-height: 90vh;
+            scroll-margin-top: 2rem;
+        }
+        .step .content {
+            transition: opacity 0.55s ease, transform 0.55s ease;
+            opacity: 0.78;
+            transform: translateY(10px);
+        }
+        .step.is-active .content {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .step .chart-container {
+            transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease;
+            transform: translateY(10px) scale(0.985);
+            opacity: 0.95;
+        }
+        .step.is-active .chart-container {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+        /* Estilos D3 */
+        .metric {
+            font-size: 14px;
+            fill: #4a4a4a;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            fill: #2c2c2c;
+            text-anchor: middle;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .axis path, .axis line {
+            stroke: #cbd5e1;
+            shape-rendering: crispEdges;
+        }
+        .axis text {
+            fill: #5b6e8c;
+            font-size: 12px;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .axis-title {
+            fill: #5b6e8c;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .season-label {
+            font-size: 12px;
+            fill: #6b7b8f;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .text-shadow-hero {
+            text-shadow: 0 2px 12px rgba(0,0,0,0.4);
+        }
+        .text-shadow-subtle {
+            text-shadow: 0 1px 8px rgba(0,0,0,0.3);
+        }
+        /* Ajustes para gráficos responsivos */
+        .chart-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+        /* Textos más grandes */
+        .step .content p {
+            font-size: 1.25rem;
+        }
+        .step .content h2 {
+            font-size: 2.5rem;
+        }
+        @media (min-width: 768px) {
+            .step .content h2 {
+                font-size: 3.5rem;
+            }
+            .step .content p {
+                font-size: 1.4rem;
+            }
+        }
+    </style>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/scrollama"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+</head>
+<body class="bg-white text-gray-800 font-['Segoe_UI',system-ui,sans-serif] antialiased overflow-x-hidden">
+
+    <!-- HERO: Inicio de la historia -->
+    <section class="relative h-screen bg-cover bg-center bg-fixed flex flex-col justify-center items-center text-center px-6 md:px-10 overflow-hidden" style="background-image: url('home.jpg');">
+        <div class="absolute inset-0 bg-gradient-to-br from-gray-900/60 to-gray-800/40 backdrop-blur-sm z-0"></div>
+        <div class="relative z-10 max-w-4xl mx-auto">
+            <div class="inline-flex items-center gap-2 rounded-full bg-white/20 backdrop-blur-md px-4 py-1.5 text-sm uppercase tracking-wider text-white font-semibold mb-6 border border-white/30 shadow-sm">
+                PEC3 · Visualización de Datos
+            </div>
+            <h1 class="text-4xl md:text-6xl lg:text-7xl font-bold text-white leading-tight mb-5 text-shadow-hero">Reservar antes no garantiza viajar después</h1>
+            <p class="text-lg md:text-xl text-white/95 max-w-3xl mx-auto mb-4 text-shadow-subtle">Un relato visual sobre las cancelaciones hoteleras y los factores que explican por qué casi 4 de cada 10 reservas no llegaron a realizarse.</p>
+            <div class="flex flex-wrap justify-center gap-3 mt-4 text-white/90 text-sm md:text-base">
+                <span class="backdrop-blur-md bg-white/20 px-4 py-1.5 rounded-full border border-white/20">Lluís Mendoza Vandrell</span>
+                <span class="backdrop-blur-md bg-white/20 px-4 py-1.5 rounded-full border border-white/20">Máster en Ingeniería Informática · UOC</span>
+            </div>
+            <div class="mt-8 text-white/80 text-sm font-medium tracking-wide animate-pulse cursor-default">↓ Desplázate para explorar ↓</div>
+        </div>
+    </section>
+
+    <!-- CONTENEDOR PRINCIPAL: NUDO DE LA HISTORIA (escenas 1 a 6) -->
+    <div class="max-w-[100rem] mx-auto px-5 sm:px-8 lg:px-10">
+        
+        <!-- ESCENA 1: Magnitud (planteamiento del problema) -->
+        <section class="step relative flex flex-col md:flex-row items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="1">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">El iceberg de las cancelaciones</h2>
+                <p class="text-gray-700 leading-relaxed mb-4">De <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">117.394 reservas limpias</span> en dos hoteles portugueses (2015-2017)...</p>
+                <p class="text-gray-700 leading-relaxed mb-4">exactamente <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">43.928 se cancelaron</span>, un <strong>37,5%</strong>.</p>
+                <p class="text-gray-700 leading-relaxed">Casi <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">4 de cada 10 reservas</span> nunca se materializan. ¿Por qué ocurre esto? El viajero moderno duda, cambia de planes y el hotel pierde ingresos. Empezamos a desentrañar las causas.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart1" class="chart-svg" viewBox="0 0 400 400"></svg>
+            </div>
+        </section>
+
+        <!-- ESCENA 2: Hoteles (primera variable: tipo de hotel) -->
+        <section class="step relative flex flex-col md:flex-row-reverse items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="2">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">No todos los hoteles sufren igual</h2>
+                <p class="text-gray-700 leading-relaxed mb-4"><span class="bg-sky-100 text-sky-700 font-semibold px-1.5 rounded">City Hotel</span> (Lisboa): <strong>42,2%</strong> de cancelaciones.</p>
+                <p class="text-gray-700 leading-relaxed mb-4"><span class="bg-emerald-100 text-emerald-700 font-semibold px-1.5 rounded">Resort Hotel</span> (Algarve): <strong>28,1%</strong>.</p>
+                <p class="text-gray-700 leading-relaxed">El hotel urbano es un 50% más frágil. Sus clientes, a menudo viajeros de negocios o escapadas de última hora, cambian de opinión con más frecuencia. En cambio, quien reserva un resort ya ha planificado sus vacaciones con más firmeza.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart2" class="chart-svg" viewBox="0 0 550 330"></svg>
+            </div>
+        </section>
+
+        <!-- ESCENA 3: Geografía (segunda variable) -->
+        <section class="step relative flex flex-col md:flex-row items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="3">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">El origen del viajero importa</h2>
+                <p class="text-gray-700 leading-relaxed mb-3">Portugal aporta el <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">40% del volumen</span>, pero <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">el 58% de las cancelaciones</span>.</p>
+                <p class="text-gray-700 leading-relaxed mb-3"><span class="text-xl mr-1">🇩🇪</span>Alemania, con solo el 6% de las reservas, registra apenas un <span class="bg-emerald-100 text-emerald-700 font-semibold px-1.5 rounded">16,8% de cancelaciones</span>.</p>
+                <p class="text-gray-700 leading-relaxed">Los mercados más desarrollados (Alemania, Reino Unido, Francia) muestran un compromiso mucho mayor. La confianza en el viaje varía según la cultura y la distancia.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart3" class="chart-svg" viewBox="0 0 550 440"></svg>
+            </div>
+        </section>
+
+        <!-- ESCENA 4: Lead time (tercera variable: el factor sorpresa) -->
+        <section class="step relative flex flex-col md:flex-row-reverse items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="4">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">El tiempo lo cambia todo</h2>
+                <p class="text-gray-700 leading-relaxed mb-3">Reservas que <strong>NO se cancelan</strong>: mediana de <span class="bg-emerald-100 text-emerald-700 font-semibold px-1.5 rounded">45 días</span> de antelación.</p>
+                <p class="text-gray-700 leading-relaxed mb-3">Reservas que <strong>SÍ se cancelan</strong>: mediana de <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">113 días</span>.</p>
+                <p class="text-gray-700 leading-relaxed mb-3">¡<span class="bg-purple-100 text-purple-700 font-semibold px-1.5 rounded">2,5 veces más lejano</span>! Quien reserva con mucha anticipación estadísticamente está dudando. Es una señal de alerta para los hoteles.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart4" class="chart-svg" viewBox="0 0 550 440"></svg>
+            </div>
+        </section>
+
+        <!-- ESCENA 5: Señales de compromiso (cuarta variable) -->
+        <section class="step relative flex flex-col md:flex-row items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="5">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">Las señales del verdadero compromiso</h2>
+                <p class="text-gray-700 leading-relaxed mb-2"><strong>Cliente repetidor:</strong> solo <span class="bg-emerald-100 text-emerald-700 font-semibold px-1.5 rounded">16,2% cancelación</span> vs 38,1% los primerizos.</p>
+                <p class="text-gray-700 leading-relaxed mb-2"><strong>Solicitudes especiales:</strong> media de 0,72 en completadas vs 0,33 en canceladas.</p>
+                <p class="text-gray-700 leading-relaxed mb-2"><strong>Depósito no reembolsable:</strong> 99,4% (aunque es un efecto de selección, no una causa).</p>
+                <p class="text-gray-700 leading-relaxed">El viajero que invierte tiempo en detalles o que ya conoce el hotel es mucho más fiable.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart5" class="chart-svg" viewBox="0 0 550 440"></svg>
+            </div>
+        </section>
+
+        <!-- ESCENA 6: Estacionalidad (quinta variable) -->
+        <section class="step relative flex flex-col md:flex-row-reverse items-center justify-between gap-12 my-8 py-12 md:py-0 rounded-3xl transition-all" data-step="6">
+            <div class="content flex-1 max-w-xl">
+                <h2 class="text-gray-800 mb-5 leading-tight">El verano trae más dudas</h2>
+                <p class="text-gray-700 leading-relaxed mb-2">Verano (junio-agosto): <span class="bg-rose-100 text-rose-700 font-semibold px-1.5 rounded">37-42% cancelación</span></p>
+                <p class="text-gray-700 leading-relaxed mb-2">Invierno (diciembre-febrero): <span class="bg-emerald-100 text-emerald-700 font-semibold px-1.5 rounded">30-31% cancelación</span></p>
+                <p class="text-gray-700 leading-relaxed mb-2">Los viajeros de verano planean con más incertidumbre (cambios meteorológicos, ofertas de última hora).</p>
+                <p class="text-gray-700 leading-relaxed">Temporada baja = viajero más decidido.</p>
+            </div>
+            <div class="chart-container flex-1 flex items-center justify-center p-4">
+                <svg id="chart6" class="chart-svg" viewBox="0 0 550 370"></svg>
+            </div>
+        </section>
+    </div>
+
+    <!-- DESENLACE: Conclusión a pantalla completa -->
+    <section class="min-h-screen bg-gradient-to-br from-gray-50 to-white text-gray-800 text-center flex flex-col justify-center items-center py-16 px-6">
+        <div class="max-w-4xl mx-auto">
+            <div class="inline-flex items-center gap-2 rounded-full bg-gray-200 px-5 py-2 text-sm uppercase tracking-wider font-semibold text-gray-700 mb-8">
+                Conclusiones
+            </div>
+            <h2 class="text-3xl md:text-5xl lg:text-6xl font-bold text-gray-800 mb-6 leading-tight">La cancelación no es azar: es una suma de señales</h2>
+            <p class="text-xl text-gray-600 leading-relaxed max-w-3xl mx-auto mb-6">Hemos visto que el riesgo de cancelación depende de múltiples factores que actúan en conjunto: <strong>tipo de hotel, país de origen, tiempo de antelación, historial del cliente y estación del año</strong>. Ninguno explica todo, pero juntos forman un perfil de riesgo.</p>
+            <p class="text-xl text-gray-600 leading-relaxed max-w-3xl mx-auto">Para el sector hotelero, identificar estas señales permite anticiparse: ofrecer incentivos a los que reservan con mucha antelación, fidelizar a los repetidores y ajustar la política de cancelaciones según el origen y la temporada. Los datos, bien contados, ayudan a tomar mejores decisiones.</p>
+        </div>
+    </section>
+
+    <script>
+        // VARIABLE GLOBAL PARA CONTROLAR EL TAMAÑO DE LOS GRÁFICOS
+        const CHART_BASE_SIZE = 500; // píxeles de ancho base (se ajusta con viewBox)
+
+        // DATOS
+        const data = {
+            overview: { total: 117394, canceled: 43928, completed: 73466 },
+            hotels: [
+                { name: 'City Hotel', canceled: 42.2, completed: 57.8, volume: 78087 },
+                { name: 'Resort Hotel', canceled: 28.1, completed: 71.9, volume: 39307 }
+            ],
+            countries: [
+                { country: 'Portugal', volume: 47022, cancel: 58.1 },
+                { country: 'UK', volume: 12052, cancel: 20.3 },
+                { country: 'Francia', volume: 10359, cancel: 18.7 },
+                { country: 'España', volume: 8488, cancel: 25.6 },
+                { country: 'Alemania', volume: 7246, cancel: 16.8 }
+            ],
+            seasons: [
+                { season: 'Invierno', cancel: 32.0 },
+                { season: 'Primavera', cancel: 38.9 },
+                { season: 'Verano', cancel: 39.2 },
+                { season: 'Otoño', cancel: 36.5 }
+            ]
+        };
+
+        // Colores pastel
+        const pastelRed = "#f4a2a2";
+        const pastelGreen = "#a7d0b0";
+        const pastelBlue = "#a3c4e0";
+        const pastelOrange = "#f5bc8e";
+        const pastelPurple = "#c5b3e6";
+
+        // Función auxiliar para limpiar y configurar SVG con tamaño dinámico
+        function setupChart(selector, width, height) {
+            const svg = d3.select(selector);
+            svg.selectAll('*').remove();
+            svg.attr('viewBox', `0 0 ${width} ${height}`);
+            return svg;
+        }
+
+        // CHART 1: Donut (tamaño fijo 400x400)
+        const chart1 = setupChart('#chart1', 400, 400);
+        chart1.append('g').attr('transform', 'translate(200,200)')
+            .selectAll('path')
+            .data(d3.pie().value(d => d.value)([
+                { value: data.overview.canceled, label: 'Canceladas', color: pastelRed },
+                { value: data.overview.completed, label: 'Completadas', color: pastelGreen }
+            ]))
+            .enter().append('path')
+            .attr('d', d3.arc().innerRadius(80).outerRadius(130))
+            .attr('fill', d => d.data.color)
+            .attr('opacity', 0.9);
+        chart1.append('text').attr('x',200).attr('y',200).attr('text-anchor','middle').attr('class','value').text('37.5%');
+        chart1.append('text').attr('x',200).attr('y',234).attr('text-anchor','middle').attr('class','metric').text('cancelaciones');
+        chart1.append('text').attr('x',200).attr('y',50).attr('text-anchor','middle').attr('class','axis-title').text('Total reservas');
+
+        // CHART 2: Hoteles (tamaño 550x330)
+        const margin2 = { top: 30, right: 30, bottom: 84, left: 160 };
+        const width2 = 550 - margin2.left - margin2.right;
+        const height2 = 350 - margin2.top - margin2.bottom;
+        const svg2 = setupChart('#chart2', 550, 330);
+        const g2 = svg2.append('g').attr('transform', `translate(${margin2.left},${margin2.top})`);
+        const x2 = d3.scaleLinear().domain([0,100]).range([0, width2]);
+        const y2 = d3.scaleBand().domain(data.hotels.map(d=>d.name)).range([0, height2]).padding(0.4);
+        g2.append('g').attr('class','axis').attr('transform',`translate(0,${height2})`).call(d3.axisBottom(x2).tickValues([0,20,40,60,80,100]).tickFormat(d=>d+'%'));
+        g2.append('text').attr('class','axis-title').attr('x',width2/2).attr('y',height2+50).attr('text-anchor','middle').text('tasa de cancelación');
+        g2.selectAll('rect').data(data.hotels).enter().append('rect')
+            .attr('y',d=>y2(d.name)).attr('width',0).attr('height',y2.bandwidth()).attr('rx',8)
+            .attr('fill',d=>d.name==='City Hotel'? pastelRed : pastelGreen).attr('opacity',0.85)
+            .transition().duration(1100).ease(d3.easeCubicOut).attr('width',d=>x2(d.canceled));
+        g2.selectAll('.label').data(data.hotels).enter().append('text')
+            .attr('x',-8).attr('y',d=>y2(d.name)+y2.bandwidth()/2).attr('text-anchor','end').attr('dy','0.35em')
+            .attr('class','metric').text(d=>d.name);
+        g2.selectAll('.value').data(data.hotels).enter().append('text')
+            .attr('x',d=>x2(d.canceled)+10).attr('y',d=>y2(d.name)+y2.bandwidth()/2).attr('dy','0.35em')
+            .attr('class','metric').attr('text-anchor','start').text(d=>d.canceled.toFixed(1)+'%');
+
+        // CHART 3: Países (tamaño 550x440)
+        const margin3 = { top: 26, right: 30, bottom: 84, left: 170 };
+        const width3 = 550 - margin3.left - margin3.right;
+        const height3 = 440 - margin3.top - margin3.bottom;
+        const svg3 = setupChart('#chart3', 550, 440);
+        const g3 = svg3.append('g').attr('transform', `translate(${margin3.left},${margin3.top})`);
+        const flagMap = { Portugal:'🇵🇹', UK:'🇬🇧', Francia:'🇫🇷', España:'🇪🇸', Alemania:'🇩🇪' };
+        const x3 = d3.scaleLinear().domain([0,60]).range([0, width3]);
+        const y3 = d3.scaleBand().domain(data.countries.map(d=>d.country)).range([0, height3]).padding(0.4);
+        g3.append('g').attr('class','axis').attr('transform',`translate(0,${height3})`).call(d3.axisBottom(x3).tickValues([0,10,20,30,40,50,60]).tickFormat(d=>d+'%'));
+        g3.append('text').attr('class','axis-title').attr('x',width3/2).attr('y',height3+50).attr('text-anchor','middle').text('tasa de cancelación por país');
+        g3.selectAll('rect').data(data.countries).enter().append('rect')
+            .attr('y',d=>y3(d.country)).attr('width',0).attr('height',y3.bandwidth()).attr('rx',8)
+            .attr('fill',d=>d.cancel>40? pastelRed : d.cancel>25? pastelOrange : pastelGreen).attr('opacity',0.85)
+            .transition().duration(1100).delay((d,i)=>i*100).ease(d3.easeCubicOut).attr('width',d=>x3(d.cancel));
+        g3.selectAll('.label').data(data.countries).enter().append('text')
+            .attr('x',-8).attr('y',d=>y3(d.country)+y3.bandwidth()/2).attr('text-anchor','end').attr('dy','0.35em')
+            .attr('class','metric').text(d=>`${flagMap[d.country]||'🌐'} ${d.country}`);
+        g3.selectAll('.country-volume').data(data.countries).enter().append('text')
+            .attr('x',d=>x3(d.cancel)+10).attr('y',d=>y3(d.country)+y3.bandwidth()/2).attr('dy','0.35em')
+            .attr('class','metric').attr('text-anchor','start').text(d=>`${d.cancel.toFixed(1)}%`);
+
+        // CHART 4: Lead time (tamaño 550x440)
+        const margin4 = { top: 28, right: 30, bottom: 62, left: 170 };
+        const width4 = 550 - margin4.left - margin4.right;
+        const height4 = 440 - margin4.top - margin4.bottom;
+        const svg4 = setupChart('#chart4', 550, 440);
+        const g4 = svg4.append('g').attr('transform', `translate(${margin4.left},${margin4.top})`);
+        const leadTimeData = [
+            { name: 'No canceladas', median:45, q1:9, q3:124, min:0, max:250, color:pastelGreen },
+            { name: 'Canceladas', median:113, q1:48, q3:214, min:0, max:250, color:pastelRed }
+        ];
+        const xScale = d3.scaleLinear().domain([0,250]).range([0, width4]);
+        const yScale = d3.scaleBand().domain(['No canceladas','Canceladas']).range([70, height4-80]).padding(0.6);
+        g4.append('g').attr('class','axis').attr('transform',`translate(0,${height4-40})`).call(d3.axisBottom(xScale).tickValues([0,50,100,150,200,250]).tickFormat(d=>d+'d'));
+        g4.append('text').attr('class','axis-title').attr('x',width4/2).attr('y',height4+10).attr('text-anchor','middle').text('días de antelación (limitado a 250)');
+        leadTimeData.forEach((d) => {
+            const y = yScale(d.name) + yScale.bandwidth()/2;
+            g4.append('line').attr('x1',xScale(Math.min(d.min,250))).attr('x2',xScale(Math.min(d.max,250))).attr('y1',y).attr('y2',y).attr('stroke',d.color).attr('stroke-width',2).attr('opacity',0.4);
+            g4.append('rect').attr('x',xScale(d.q1)).attr('y',y-14).attr('width',xScale(Math.min(d.q3,250))-xScale(d.q1)).attr('height',28).attr('rx',8).attr('fill',d.color).attr('opacity',0.3);
+            g4.append('line').attr('x1',xScale(d.median)).attr('x2',xScale(d.median)).attr('y1',y-14).attr('y2',y+14).attr('stroke',d.color).attr('stroke-width',3);
+            g4.append('text').attr('x',-8).attr('y',y).attr('text-anchor','end').attr('dy','0.35em').attr('class','metric').text(d.name);
+            g4.append('text').attr('x',xScale(d.median)).attr('y',y-30).attr('text-anchor','middle').attr('class','value').style('font-size','14px').text(d.median+'d');
+        });
+
+        // CHART 5: Señales (tamaño 550x440)
+        const margin5 = { top: 30, right: 30, bottom: 82, left: 180 };
+        const width5 = 550 - margin5.left - margin5.right;
+        const height5 = 440 - margin5.top - margin5.bottom;
+        const svg5 = setupChart('#chart5', 550, 440);
+        const g5 = svg5.append('g').attr('transform', `translate(${margin5.left},${margin5.top})`);
+        const signals = [
+            { signal:'Repetidos', value:16.2, color:pastelGreen },
+            { signal:'Primerizos', value:38.1, color:pastelRed },
+            { signal:'No-reembolsable', value:99.4, color:pastelPurple }
+        ];
+        const xSig = d3.scaleLinear().domain([0,100]).range([0, width5]);
+        const ySig = d3.scaleBand().domain(signals.map(s=>s.signal)).range([0, height5]).padding(0.45);
+        g5.append('g').attr('class','axis').attr('transform',`translate(0,${height5})`).call(d3.axisBottom(xSig).tickValues([0,20,40,60,80,100]).tickFormat(d=>d+'%'));
+        g5.append('text').attr('class','axis-title').attr('x',width5/2).attr('y',height5+50).attr('text-anchor','middle').text('tasa de cancelación');
+        g5.selectAll('rect').data(signals).enter().append('rect')
+            .attr('y',s=>ySig(s.signal)).attr('width',0).attr('height',ySig.bandwidth()).attr('fill',s=>s.color).attr('rx',8).attr('opacity',0.85)
+            .transition().duration(900).delay((d,i)=>i*120).ease(d3.easeCubicOut).attr('width',s=>xSig(s.value));
+        g5.selectAll('.label-signal').data(signals).enter().append('text')
+            .attr('x',-8).attr('y',s=>ySig(s.signal)+ySig.bandwidth()/2).attr('text-anchor','end').attr('dy','0.35em').attr('class','metric').text(s=>s.signal);
+        g5.selectAll('.signal-value').data(signals).enter().append('text')
+            .attr('x',s=>xSig(s.value)+10).attr('y',s=>ySig(s.signal)+ySig.bandwidth()/2).attr('dy','0.35em').attr('class','metric').attr('text-anchor','start').text(s=>`${s.value}%`);
+
+        // CHART 6: Estacionalidad (tamaño 550x370)
+        const margin6 = { top: 26, right: 30, bottom: 116, left: 110 };
+        const width6 = 550 - margin6.left - margin6.right;
+        const height6 = 370 - margin6.top - margin6.bottom;
+        const svg6 = setupChart('#chart6', 550, 370);
+        const g6 = svg6.append('g').attr('transform', `translate(${margin6.left},${margin6.top})`);
+        const xSeas = d3.scaleBand().domain(data.seasons.map(m=>m.season)).range([0, width6]).padding(0.3);
+        const ySeas = d3.scaleLinear().domain([25,45]).range([height6-40, 0]);
+        g6.append('g').attr('class','axis').attr('transform',`translate(0,${height6-40})`).call(d3.axisBottom(xSeas).tickSize(0).tickFormat(()=>'')).call(g=>g.select('.domain').attr('stroke','#cbd5e1'));
+        g6.append('g').attr('class','axis').call(d3.axisLeft(ySeas).tickValues([25,30,35,40,45]).tickFormat(d=>d+'%'));
+        g6.selectAll('rect').data(data.seasons).enter().append('rect')
+            .attr('x',m=>xSeas(m.season)).attr('y',m=>ySeas(m.cancel)).attr('width',xSeas.bandwidth()).attr('height',0).attr('fill',m=>m.cancel>38? pastelRed : pastelBlue).attr('opacity',0.8).attr('rx',6)
+            .transition().duration(1000).delay((d,i)=>i*140).ease(d3.easeCubicOut).attr('y',m=>ySeas(m.cancel)).attr('height',m=>height6-40 - ySeas(m.cancel));
+        g6.selectAll('.season-label').data(data.seasons).enter().append('text')
+            .attr('class','season-label').attr('transform',m=>`translate(${xSeas(m.season)+xSeas.bandwidth()/2}, ${height6-15}) rotate(-90)`).attr('text-anchor','middle').text(m=>m.season);
+        g6.selectAll('.season-value').data(data.seasons).enter().append('text')
+            .attr('x',m=>xSeas(m.season)+xSeas.bandwidth()/2).attr('y',m=>ySeas(m.cancel)-8).attr('text-anchor','middle').attr('class','metric').text(m=>`${m.cancel.toFixed(1)}%`);
+        g6.append('text').attr('class','axis-title').attr('x',width6/2).attr('y',height6+40).attr('text-anchor','middle').text('estación');
+
+        // ANIMACIONES GSAP Y SCROLLTRIGGER (igual)
+        gsap.registerPlugin(ScrollTrigger);
+        document.querySelectorAll('.step').forEach((step) => {
+            gsap.fromTo(step.querySelector('.content'),
+                { opacity: 0.4, x: -40 },
+                { opacity: 1, x: 0, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: step, start: 'top 70%', toggleActions: 'play none none reverse' } }
+            );
+            gsap.fromTo(step.querySelector('.chart-container'),
+                { opacity: 0.3, scale: 0.9, y: 30 },
+                { opacity: 1, scale: 1, y: 0, duration: 1, ease: 'cubic-bezier(0.22,1,0.36,1)', scrollTrigger: { trigger: step, start: 'top 70%', toggleActions: 'play none none reverse' } }
+            );
+        });
+        gsap.fromTo('.hero h1', { opacity:0,y:60 }, { opacity:1,y:0,duration:1.2,ease:'power3.out',delay:0.2 });
+        gsap.fromTo('.hero p, .hero .inline-flex, .hero .flex-wrap', { opacity:0,y:40 }, { opacity:1,y:0,duration:1,ease:'power3.out',delay:0.5,stagger:0.15 });
+        gsap.fromTo('.hero div:last-child', { opacity:0,y:20 }, { opacity:1,y:0,duration:0.8,ease:'power3.out',delay:1.2 });
+        gsap.to('.hero div:last-child', { y:-15, duration:1.5, repeat:-1, yoyo:true, ease:'sine.inOut' });
+        const scroller = scrollama();
+        scroller.setup({ step:'.step', offset:0.4, debug:false }).onStepEnter(response => {
+            document.querySelectorAll('.step').forEach(el=>el.classList.remove('is-active'));
+            response.element.classList.add('is-active');
+        });
+        window.addEventListener('resize', scroller.resize);
+    </script>
+</body>
+</html>
